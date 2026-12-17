@@ -114,8 +114,12 @@ async function waitForRelease(
 }
 
 function waitForApprovalRelease(held, options) {
-  // Ctrl+Shift+Enter including the left and right modifier variants.
-  return waitForRelease(held, [13, 16, 17, 0xa0, 0xa1, 0xa2, 0xa3], options);
+  // Ctrl+Shift+Enter, Num Lock and left/right modifier variants.
+  return waitForRelease(
+    held,
+    [13, 16, 17, 0x90, 0xa0, 0xa1, 0xa2, 0xa3],
+    options,
+  );
 }
 
 function waitForEnterRelease(held, options) {

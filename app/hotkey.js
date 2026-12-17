@@ -92,12 +92,41 @@ async function conflict(value, platform = process.platform, run) {
 const standards = ["Control+Space", "Alt+Space", "Control+Alt+Space"];
 // Holds the one shortcut that opens Opensky from any app.
 class Hotkey {
-  constructor(globalShortcut, toggle, { platform, run } = {}) {
-    Object.assign(this, { globalShortcut, toggle, platform, run });
+  constructor(
+    globalShortcut,
+    toggle,
+    { platform, run, wake = toggle, onWarning = console.warn } = {},
+  ) {
+    Object.assign(this, {
+      globalShortcut,
+      toggle,
+      platform,
+      run,
+      wake,
+      onWarning,
+    });
     this.platform ??= process.platform;
     this.current = null;
+    this.wakeRegistered = false;
+  }
+  registerWake() {
+    if (this.platform !== "win32") return;
+    try {
+      this.wakeRegistered = this.globalShortcut.register(
+        "Alt+Space",
+        this.wake,
+      );
+    } catch {
+      this.wakeRegistered = false;
+    }
+    if (!this.wakeRegistered)
+      this.onWarning(
+        "Could not register the Alt+Space wake shortcut; another app or the operating system may use it.",
+      );
   }
   register(value) {
+    if (value === "Alt+Space" && this.platform === "win32")
+      return this.wakeRegistered;
     try {
       return this.globalShortcut.register(value, () => this.toggle());
     } catch {
@@ -105,8 +134,15 @@ class Hotkey {
     }
   }
   async start(saved) {
+    this.registerWake();
     const wanted = parse(saved, this.platform) ? [saved] : [];
     for (const value of [...new Set([...wanted, ...standards])]) {
+      if (
+        value === "Alt+Space" &&
+        this.platform === "win32" &&
+        !this.wakeRegistered
+      )
+        continue;
       if (value !== saved && (await conflict(value, this.platform, this.run)))
         continue;
       if (this.register(value)) {
@@ -120,10 +156,18 @@ class Hotkey {
   }
   // While someone presses new keys, the old ones must not hide the window.
   pause() {
-    if (this.current) this.globalShortcut.unregister(this.current);
+    if (
+      this.current &&
+      !(this.platform === "win32" && this.current === "Alt+Space")
+    )
+      this.globalShortcut.unregister(this.current);
   }
   resume() {
-    if (this.current && !this.globalShortcut.isRegistered(this.current))
+    if (
+      this.current &&
+      !(this.platform === "win32" && this.current === "Alt+Space") &&
+      !this.globalShortcut.isRegistered(this.current)
+    )
       this.register(this.current);
   }
   async change(value) {

@@ -135,6 +135,9 @@ test("Windows waits for the approval keys to lift before allowing input", async 
   const released = approvalKeys([[]]);
   await released.run();
   assert.equal(released.elapsed(), 0);
+  const numLock = approvalKeys([[0x90], [0x90], []]);
+  await numLock.run();
+  assert(numLock.elapsed() > 0);
 });
 
 test("Windows rejects other input, a fresh modifier or re-pressed Enter during approval", async () => {

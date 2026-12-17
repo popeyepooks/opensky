@@ -1,6 +1,7 @@
 const { setTimeout: wait } = require("node:timers/promises");
 const { controlMap, hints, hit, pointTarget, findLabel } = require("./map");
-const { cost, needsHand } = require("./cost");
+const { cost, isTerminal, needsHand } = require("./cost");
+const { assertSafeCommand } = require("../safety-guard");
 
 const uncertain =
   "No visible change. Inspect the next image. Do not repeat this input or assume it worked.";
@@ -102,6 +103,7 @@ class Guard {
     // Words typed for one request must never appear in a question about another.
     this.typed = null;
     this.typedBefore = false;
+    this.commandDraft = "";
   }
   get signal() {
     return this.controller.signal;
@@ -205,6 +207,14 @@ class Guard {
     const { signal, observation } = this;
     this.cached = null;
     signal.throwIfAborted();
+    if (["type", "press"].includes(step.action) && isTerminal(this.front())) {
+      if (step.action === "type") {
+        const command = this.commandDraft + step.text;
+        assertSafeCommand(command);
+        this.commandDraft = command;
+      } else if (step.text.toLowerCase() === "enter")
+        assertSafeCommand(this.commandDraft);
+    }
     if (this.unverified && !observation?.map && mutates(step))
       throw Error("Paused · Waiting for a new screen.");
     const click = step.action.includes("click");
@@ -294,6 +304,9 @@ class Guard {
       return { pressed: true };
     }
     return { frame, target: item.target };
+  }
+  commandSubmitted() {
+    this.commandDraft = "";
   }
   async recheck({ target, frame }, step) {
     const { signal } = this;

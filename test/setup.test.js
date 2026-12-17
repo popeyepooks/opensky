@@ -78,7 +78,7 @@ test("changing the shortcut keeps the old one until the new one works", async ()
   const hotkey = new Hotkey(keys, () => {}, { platform: "win32" });
   assert.equal(await hotkey.start(), "Control+Space");
   hotkey.pause();
-  assert.equal(keys.held.size, 0);
+  assert.deepEqual([...keys.held.keys()], ["Alt+Space"]);
   assert.deepEqual(await hotkey.change("Control+K"), {
     error: "taken",
     owner: null,
@@ -86,13 +86,45 @@ test("changing the shortcut keeps the old one until the new one works", async ()
   assert.ok(keys.held.has("Control+Space"));
   assert.equal((await hotkey.change("Space")).error, "unsuitable");
   assert.deepEqual(await hotkey.change("Alt+J"), { value: "Alt+J" });
-  assert.deepEqual([...keys.held.keys()], ["Alt+J"]);
+  assert.deepEqual([...keys.held.keys()], ["Alt+Space", "Alt+J"]);
   // A saved shortcut that another app took falls back, and says so.
   const other = new Hotkey(keyboard(["Alt+J"]), () => {}, {
     platform: "win32",
   });
   assert.equal(await other.start("Alt+J"), "Control+Space");
   assert.equal(other.lost, true);
+});
+
+test("Alt+Space remains an independent summon key while the chosen shortcut changes", async () => {
+  const keys = keyboard();
+  let wakes = 0,
+    toggles = 0;
+  const hotkey = new Hotkey(keys, () => toggles++, {
+    platform: "win32",
+    wake: () => wakes++,
+  });
+  assert.equal(await hotkey.start(), "Control+Space");
+  keys.held.get("Alt+Space")();
+  assert.equal(wakes, 1);
+  hotkey.pause();
+  assert.ok(keys.held.has("Alt+Space"));
+  assert.deepEqual(await hotkey.change("Alt+J"), { value: "Alt+J" });
+  keys.held.get("Alt+Space")();
+  keys.held.get("Alt+J")();
+  assert.equal(wakes, 2);
+  assert.equal(toggles, 1);
+});
+
+test("a taken Alt+Space wake key warns and does not prevent fallback registration", async () => {
+  const keys = keyboard(["Alt+Space"]);
+  const warnings = [];
+  const hotkey = new Hotkey(keys, () => {}, {
+    platform: "win32",
+    onWarning: (message) => warnings.push(message),
+  });
+  assert.equal(await hotkey.start(), "Control+Space");
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Alt\+Space/);
 });
 
 const body = Buffer.from("synthetic model ".repeat(64));

@@ -45,9 +45,13 @@ function desktop(platform) {
     "./controls/review": {
       reviewing: () => false,
       patchMatches: (a, b) => a === b,
-      async approve({ step }) {
+      async approve({ step }, _tr, options) {
         state.approvals.push(step.action);
         if (step.action !== "click") await state.onReview?.();
+        if (state.approvalResult === false) {
+          options.onEnd?.("cancel", {});
+          return false;
+        }
         return true;
       },
     },
@@ -63,7 +67,16 @@ function desktop(platform) {
       visibility = { park: () => false, restore() {} };
       guard.read = async () => String(state.frame);
       guard.delay = async () => {};
-      return { act, cancel, stop: () => ipcMain.emit("stop", { sender: bar.webContents }) };`,
+      return {
+        act,
+        cancel,
+        guard,
+        setLive: (client) => (live = client),
+        setBusy: (value) => (busy = value),
+        setVoice: (value) => (voice = value),
+        isBusy: () => busy,
+        stop: () => ipcMain.emit("stop", { sender: bar.webContents }),
+      };`,
     ["require", "process", "state"],
     { filename },
   );
@@ -206,4 +219,31 @@ test("Stop and pointer takeover during a pending focus lookup prevent dispatch",
     await assert.rejects(pending, stop ? /aborted|Cancelled/ : /took control/);
     assert.deepEqual(desk.keys, []);
   }
+});
+
+test("rejecting approval cancels only this batch and leaves the guard ready for another request", async () => {
+  const desk = desktop("win32");
+  let interrupted = 0,
+    closed = false;
+  desk.setLive({
+    interrupt: () => interrupted++,
+    close: () => (closed = true),
+  });
+  desk.setBusy(true);
+  desk.setVoice(true);
+  desk.approvalResult = false;
+
+  assert.equal(
+    await desk.act([type, press]),
+    "Action cancelled. Remaining actions were not run.",
+  );
+  assert.deepEqual(desk.keys, []);
+  assert.equal(interrupted, 1);
+  assert.equal(closed, false);
+  assert.equal(desk.isBusy(), false);
+  assert.equal(desk.guard.signal.aborted, false);
+
+  desk.approvalResult = true;
+  await desk.act([type]);
+  assert.equal(desk.keys.map(([, text]) => text).join(""), "hello");
 });

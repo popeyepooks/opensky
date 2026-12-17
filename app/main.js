@@ -318,6 +318,10 @@ const guard = new Guard({
       listen: spoken && listenForAnswer,
       onEnd: (why, question) => {
         answered = { why, question, effect: proposal.kind };
+        if (why === "cancel") {
+          live?.interrupt();
+          if (busy) finish(tr("Action cancelled"), "note");
+        }
       },
       onStop: () => stop(),
       onVisible: (visible) => {
@@ -1159,7 +1163,15 @@ async function act(steps, localOnly = false) {
   validate(steps);
   if (!steps.every((s) => ["label", "line", "box", "wait"].includes(s.action)))
     acted = true;
-  return runBatch(steps, localOnly);
+  try {
+    return await runBatch(steps, localOnly);
+  } catch (error) {
+    if (error?.code === "COMMAND_BLOCKED")
+      return `${error.message} No input was sent.`;
+    if (error?.message === "Action cancelled")
+      return tr("Action cancelled. Remaining actions were not run.");
+    throw error;
+  }
 }
 // A workflow resolves names as the desktop changes. Keep ownership of the
 // desktop and the expected pointer for the entire sequence, including waits.
@@ -1373,6 +1385,7 @@ async function execute(steps, localOnly, resolveStep) {
       if (sendEscape) globalShortcut.unregister("Escape");
       try {
         await driver.press(s.text, signal);
+        if (s.text.toLowerCase() === "enter") guard.commandSubmitted();
       } finally {
         if (sendEscape && token === epoch && (busy || voice)) watchEscape();
       }
@@ -1862,12 +1875,15 @@ async function run(input) {
         step.action === "numbers"
           ? await navigate(step.command)
           : await act([step], true);
-      if (token === epoch) {
+      if (token === epoch && busy) {
         shortcuts.completed(step);
         const done = tr("Done");
         // Advice about the numbers isn't a success. It goes in the bar.
         const note = step.action === "numbers" && result && result !== done;
-        finish(result || done, note ? "note" : "done");
+        const blocked =
+          typeof result === "string" &&
+          result.startsWith("Blocked by local safety rule ");
+        finish(result || done, blocked ? "notice" : note ? "note" : "done");
       }
     } else {
       if (target) {
@@ -1892,7 +1908,7 @@ async function run(input) {
       });
     }
   } catch (e) {
-    if (token === epoch) stop(e.message);
+    if (token === epoch && busy) stop(e.message);
   }
 }
 function windowFor(file, options) {
@@ -2067,7 +2083,7 @@ else
         open();
       }
     };
-    hotkey = new Hotkey(globalShortcut, toggle);
+    hotkey = new Hotkey(globalShortcut, toggle, { wake: open });
     // GNOME and the Wayland-only mode set their shortcut in the desktop.
     if (!driver.gnome && !waylandOnly)
       hotkey.start(config.shortcut).then((value) => {

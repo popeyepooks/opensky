@@ -147,6 +147,9 @@ const korean = {
     "같은 키를 누르면 숨겨집니다. 설정에서 다른 단축키를 선택할 수 있습니다.",
   "No answer, so Opensky stopped": "응답이 없어 Opensky가 중지했습니다",
   Stopped: "중지됨",
+  "Action cancelled": "작업이 취소되었습니다.",
+  "Action cancelled. Remaining actions were not run.":
+    "작업이 취소되어 나머지 작업은 실행되지 않았습니다.",
   "Opensky waits 24 seconds, then cancels to be safe.":
     "Opensky는 24초 동안 기다린 뒤 안전을 위해 취소합니다.",
   "Everything is still as it was, in case you cancelled by accident.":
@@ -871,6 +874,9 @@ const simplifiedChinese = {
     "按相同的键即可隐藏。你可以在设置中更换快捷键。",
   "No answer, so Opensky stopped": "没有回应，Opensky 已停止",
   Stopped: "已停止",
+  "Action cancelled": "操作已取消。",
+  "Action cancelled. Remaining actions were not run.":
+    "操作已取消，后续操作未执行。",
   "Opensky waits 24 seconds, then cancels to be safe.":
     "Opensky 会等待 24 秒，然后为安全起见取消。",
   "Everything is still as it was, in case you cancelled by accident.":
@@ -1626,6 +1632,9 @@ const traditionalChinese = {
     "按相同的鍵即可隱藏。你可以在設定中更換快速鍵。",
   "No answer, so Opensky stopped": "沒有回應，Opensky 已停止",
   Stopped: "已停止",
+  "Action cancelled": "操作已取消。",
+  "Action cancelled. Remaining actions were not run.":
+    "操作已取消，後續操作未執行。",
   "Opensky waits 24 seconds, then cancels to be safe.":
     "Opensky 會等待 24 秒，然後為安全起見取消。",
   "Everything is still as it was, in case you cancelled by accident.":

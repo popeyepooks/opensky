@@ -7,6 +7,7 @@ const {
   nativeImage,
 } = require("electron");
 const { question } = require("./question");
+const { registerApprovalKeys } = require("./approval-keys");
 
 // Compare the same patch of the proposed and current view. This catches a
 // moving target even when the app offers no usable accessibility metadata.
@@ -150,6 +151,7 @@ function approve(
       },
     });
     let registered = false,
+      unregisterApprovalKeys,
       ready = 0,
       read = false,
       voice;
@@ -191,6 +193,18 @@ function approve(
           onShortcut?.();
           finish(true, "allow");
         });
+      if (globalKeys)
+        unregisterApprovalKeys = registerApprovalKeys(globalShortcut, {
+          approve: () => {
+            if (pending !== panel || signal.aborted || !read) return;
+            onShortcut?.();
+            finish(true, "allow");
+          },
+          cancel: () => {
+            if (pending !== panel || signal.aborted) return;
+            finish(false, "cancel");
+          },
+        });
       // Start after the question is on screen. Only a whole “Allow” counts,
       // and paying, deleting and running commands can’t be allowed this way.
       voice = listen?.({
@@ -213,6 +227,8 @@ function approve(
       ipcMain.off("opensky:painted", painted);
       ipcMain.off("opensky:read", reached);
       if (registered) globalShortcut.unregister(shortcut);
+      unregisterApprovalKeys?.();
+      unregisterApprovalKeys = null;
       voice?.close();
       if (!panel.isDestroyed()) panel.destroy();
       if (ready) onVisible?.(false);
